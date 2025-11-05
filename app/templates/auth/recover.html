@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Recover Access · Adaptive Auth{% endblock %}
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-lg-6 col-xl-5">
+      <div class="card border-0 card-shadow">
+        <div class="card-body p-4 p-lg-5">
+          <h1 class="h3 mb-3">Recover your account</h1>
+          <p class="text-muted">Enter your username or email and we'll send a secure link (simulated) to reset your password.</p>
+          <form method="post" data-loading>
+            <div class="mb-4">
+              <label class="form-label" for="identifier">Username or email</label>
+              <input type="text" class="form-control" id="identifier" name="identifier" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Send recovery link</button>
+          </form>
+          <p class="small text-center mt-4 mb-0">
+            Remembered it? <a href="{{ url_for('auth.login') }}">Return to sign in</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

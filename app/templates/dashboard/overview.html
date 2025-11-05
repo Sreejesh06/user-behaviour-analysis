@@ -1,0 +1,346 @@
+{% extends "base.html" %}
+{% block title %}Security Overview · Adaptive Auth{% endblock %}
+{% block content %}
+  <div class="row g-4">
+    <div class="col-12">
+      <div class="card border-0 card-shadow">
+        <div class="card-body p-4 p-lg-5">
+          <div class="d-flex flex-column flex-lg-row align-items-lg-center justify-content-lg-between">
+            <div>
+              <h1 class="h3 mb-2">Welcome back, {{ user.username }}</h1>
+              <p class="text-muted mb-0">Monitor login risk, MFA challenges, and high-signal events in real time.</p>
+            </div>
+            <div class="mt-4 mt-lg-0 text-lg-end">
+              <div class="badge bg-primary-subtle text-primary-emphasis badge-capitalized">Risk level: {{ session.get('last_login_risk_level', 'low') }}</div>
+              {% if session.get('last_login_reasons') %}
+                <p class="small text-muted mt-2 mb-0">Signals: {{ session.get('last_login_reasons')|join(', ') }}</p>
+              {% endif %}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-8">
+      <div class="card border-0 card-shadow h-100">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">Risk trend</h2>
+            <span class="text-muted small">Last {{ recent_events|length }} sign-ins</span>
+          </div>
+          <canvas id="riskChart" height="200"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-lg-4">
+      <div class="card border-0 card-shadow h-100">
+        <div class="card-body p-4">
+          <h2 class="h5">Metrics</h2>
+          <ul class="list-unstyled small mb-4">
+            <li class="d-flex justify-content-between align-items-center py-1"><span>Total sign-ins</span><strong id="stat-total-logins">{{ stats.total_logins }}</strong></li>
+            <li class="d-flex justify-content-between align-items-center py-1"><span>Successful</span><strong id="stat-successful-logins">{{ stats.successful_logins }}</strong></li>
+            <li class="d-flex justify-content-between align-items-center py-1"><span>Failed</span><strong id="stat-failed-logins">{{ stats.failed_logins }}</strong></li>
+            <li class="d-flex justify-content-between align-items-center py-1"><span>MFA challenges</span><strong id="stat-mfa-challenges">{{ stats.mfa_challenges }}</strong></li>
+          </ul>
+          <h2 class="h6">Risk breakdown</h2>
+          <div class="d-flex flex-wrap gap-2">
+            <span class="badge bg-danger-subtle text-danger-emphasis" id="risk-high-count">High · {{ risk_breakdown.high }}</span>
+            <span class="badge bg-warning-subtle text-warning-emphasis" id="risk-medium-count">Medium · {{ risk_breakdown.medium }}</span>
+            <span class="badge bg-success-subtle text-success-emphasis" id="risk-low-count">Low · {{ risk_breakdown.low }}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col-12">
+      <div class="card border-0 card-shadow">
+        <div class="card-body p-4">
+          <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 class="h5 mb-0">Recent activity</h2>
+            <span class="text-muted small">Includes successful and failed attempts</span>
+          </div>
+          <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+              <thead class="table-light">
+                <tr>
+                  <th scope="col">When</th>
+                  <th scope="col">IP</th>
+                  <th scope="col">Device</th>
+                  <th scope="col">Location</th>
+                  <th scope="col">Risk</th>
+                  <th scope="col">Outcome</th>
+                  <th scope="col">Signals</th>
+                </tr>
+              </thead>
+              <tbody id="activity-rows">
+                {% for event in recent_events %}
+                  <tr>
+                    <td>{{ event.timestamp.strftime('%Y-%m-%d %H:%M UTC') }}</td>
+                    <td><code>{{ event.ip_address or 'n/a' }}</code></td>
+                    <td class="text-truncate" style="max-width: 280px;" title="{{ event.user_agent }}">{{ event.user_agent[:60] ~ ('…' if event.user_agent|length > 60 else '') }}</td>
+                    <td>
+                      {% set geo = event.geo if event.geo is defined else none %}
+                      {% if geo and (geo.city or geo.country or geo.region) %}
+                        <span class="small text-muted">
+                          {{ geo.city }}{% if geo.city and geo.country %}, {% endif %}{{ geo.country or geo.region }}
+                        </span>
+                      {% else %}
+                        <span class="small text-muted">—</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                        {% set risk_level = event.risk_level or 'low' %}
+                        {% set badge_classes = {
+                          'high': 'bg-danger-subtle text-danger-emphasis',
+                          'medium': 'bg-warning-subtle text-warning-emphasis',
+                          'low': 'bg-success-subtle text-success-emphasis'
+                        } %}
+                        <span class="badge badge-capitalized {{ badge_classes.get(risk_level, 'bg-success-subtle text-success-emphasis') }}">{{ risk_level }}</span>
+                    </td>
+                    <td>
+                      {% if event.success %}
+                        <span class="text-success fw-semibold">Success</span>
+                        {% if event.triggered_mfa %}<span class="badge bg-info-subtle text-info-emphasis ms-2">MFA</span>{% endif %}
+                      {% else %}
+                        <span class="text-danger fw-semibold">Failed</span>
+                      {% endif %}
+                    </td>
+                    <td>
+                      {% if event.reasons %}
+                        <span class="small text-muted">{{ event.reasons|join(', ') }}</span>
+                      {% else %}
+                        <span class="small text-muted">—</span>
+                      {% endif %}
+                    </td>
+                  </tr>
+                {% else %}
+                  <tr>
+                    <td colspan="7" class="text-center text-muted py-4">No activity recorded yet.</td>
+                  </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}
+
+{% block scripts %}
+  {{ super() }}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script id="dashboard-data" type="application/json">{{ dashboard_api_data|tojson }}</script>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const dataEndpoint = "{{ dashboard_data_endpoint }}";
+      const initialDataEl = document.getElementById('dashboard-data');
+      const initialData = initialDataEl ? JSON.parse(initialDataEl.textContent) : null;
+      const refreshIntervalMs = 10000;
+
+      const metricsEls = {
+        total: document.getElementById('stat-total-logins'),
+        success: document.getElementById('stat-successful-logins'),
+        failed: document.getElementById('stat-failed-logins'),
+        mfa: document.getElementById('stat-mfa-challenges'),
+      };
+
+      const riskEls = {
+        high: document.getElementById('risk-high-count'),
+        medium: document.getElementById('risk-medium-count'),
+        low: document.getElementById('risk-low-count'),
+      };
+
+      const tableBody = document.getElementById('activity-rows');
+      const chartCtx = document.getElementById('riskChart');
+      const riskBadgeClasses = {
+        high: 'bg-danger-subtle text-danger-emphasis',
+        medium: 'bg-warning-subtle text-warning-emphasis',
+        low: 'bg-success-subtle text-success-emphasis',
+      };
+
+      let riskChart;
+
+      function formatChart(points) {
+        const safePoints = points ?? [];
+        return {
+          labels: safePoints.map(point => new Date(point.timestamp).toLocaleString()),
+          scores: safePoints.map(point => point.risk_score),
+        };
+      }
+
+      function updateChart(points) {
+        if (!chartCtx) {
+          return;
+        }
+        const { labels, scores } = formatChart(points);
+        if (!riskChart) {
+          riskChart = new Chart(chartCtx, {
+            type: 'line',
+            data: {
+              labels,
+              datasets: [{
+                label: 'Risk score',
+                data: scores,
+                tension: 0.35,
+                fill: true,
+                backgroundColor: 'rgba(31, 111, 235, 0.15)',
+                borderColor: 'rgba(31, 111, 235, 1)',
+                pointRadius: 3,
+              }],
+            },
+            options: {
+              scales: {
+                y: {
+                  beginAtZero: true,
+                  suggestedMax: 100,
+                },
+              },
+              plugins: {
+                legend: { display: false },
+              },
+            },
+          });
+        } else {
+          riskChart.data.labels = labels;
+          riskChart.data.datasets[0].data = scores;
+          riskChart.update();
+        }
+      }
+
+      function updateStats(stats) {
+        if (!stats) return;
+        if (metricsEls.total) metricsEls.total.textContent = stats.total_logins ?? 0;
+        if (metricsEls.success) metricsEls.success.textContent = stats.successful_logins ?? 0;
+        if (metricsEls.failed) metricsEls.failed.textContent = stats.failed_logins ?? 0;
+        if (metricsEls.mfa) metricsEls.mfa.textContent = stats.mfa_challenges ?? 0;
+      }
+
+      function updateRiskBreakdown(risk) {
+        if (!risk) return;
+        if (riskEls.high) riskEls.high.textContent = `High · ${risk.high ?? 0}`;
+        if (riskEls.medium) riskEls.medium.textContent = `Medium · ${risk.medium ?? 0}`;
+        if (riskEls.low) riskEls.low.textContent = `Low · ${risk.low ?? 0}`;
+      }
+
+      function buildOutcomeElement(event) {
+        const wrapper = document.createElement('span');
+        if (event.success) {
+          wrapper.classList.add('text-success', 'fw-semibold');
+          wrapper.append(document.createTextNode('Success'));
+          if (event.triggered_mfa) {
+            const badge = document.createElement('span');
+            badge.className = 'badge bg-info-subtle text-info-emphasis ms-2';
+            badge.textContent = 'MFA';
+            wrapper.appendChild(badge);
+          }
+        } else {
+          wrapper.classList.add('text-danger', 'fw-semibold');
+          wrapper.textContent = 'Failed';
+        }
+        return wrapper;
+      }
+
+      function renderEvents(events) {
+        if (!tableBody) return;
+        tableBody.innerHTML = '';
+        const items = events ?? [];
+        if (items.length === 0) {
+          const row = document.createElement('tr');
+          const cell = document.createElement('td');
+          cell.colSpan = 7;
+          cell.className = 'text-center text-muted py-4';
+          cell.textContent = 'No activity recorded yet.';
+          row.appendChild(cell);
+          tableBody.appendChild(row);
+          return;
+        }
+
+        items.forEach(event => {
+          const row = document.createElement('tr');
+
+          const timestampCell = document.createElement('td');
+          timestampCell.textContent = event.timestamp_display ?? '—';
+          row.appendChild(timestampCell);
+
+          const ipCell = document.createElement('td');
+          const ipCode = document.createElement('code');
+          ipCode.textContent = event.ip_address ?? 'n/a';
+          ipCell.appendChild(ipCode);
+          row.appendChild(ipCell);
+
+          const deviceCell = document.createElement('td');
+          deviceCell.className = 'text-truncate';
+          deviceCell.style.maxWidth = '280px';
+          deviceCell.title = event.user_agent ?? '';
+          deviceCell.textContent = event.user_agent_short ?? event.user_agent ?? '—';
+          row.appendChild(deviceCell);
+
+          const locationCell = document.createElement('td');
+          const locationSpan = document.createElement('span');
+          locationSpan.className = 'small text-muted';
+          locationSpan.textContent = event.location_display ?? '—';
+          locationCell.appendChild(locationSpan);
+          row.appendChild(locationCell);
+
+          const riskCell = document.createElement('td');
+          const riskBadge = document.createElement('span');
+          const riskLevel = event.risk_level ?? 'low';
+          riskBadge.className = `badge badge-capitalized ${riskBadgeClasses[riskLevel] || riskBadgeClasses.low}`;
+          riskBadge.textContent = riskLevel;
+          riskCell.appendChild(riskBadge);
+          row.appendChild(riskCell);
+
+          const outcomeCell = document.createElement('td');
+          outcomeCell.appendChild(buildOutcomeElement(event));
+          row.appendChild(outcomeCell);
+
+          const signalsCell = document.createElement('td');
+          const signalsSpan = document.createElement('span');
+          signalsSpan.className = 'small text-muted';
+          signalsSpan.textContent = event.reasons_display ?? '—';
+          signalsCell.appendChild(signalsSpan);
+          row.appendChild(signalsCell);
+
+          tableBody.appendChild(row);
+        });
+      }
+
+      function render(data) {
+        if (!data) return;
+        updateStats(data.stats);
+        updateRiskBreakdown(data.risk_breakdown);
+        updateChart(data.chart_points);
+        renderEvents(data.recent_events);
+      }
+
+      async function refresh() {
+        if (!dataEndpoint) return;
+        try {
+          const response = await fetch(dataEndpoint, { headers: { Accept: 'application/json' } });
+          if (response.status === 401) {
+            window.location.href = '{{ url_for("auth.login") }}';
+            return;
+          }
+          if (!response.ok) {
+            throw new Error(`Request failed: ${response.status}`);
+          }
+          const payload = await response.json();
+          render(payload);
+        } catch (error) {
+          console.warn('Dashboard refresh failed', error);
+        }
+      }
+
+      if (initialData) {
+        render(initialData);
+      } else {
+        updateChart([]);
+        renderEvents([]);
+      }
+      refresh();
+      setInterval(refresh, refreshIntervalMs);
+    });
+  </script>
+{% endblock %}

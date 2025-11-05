@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Sign In · Adaptive Auth{% endblock %}
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-lg-5">
+      <div class="card border-0 card-shadow">
+        <div class="card-body p-4 p-lg-5">
+          <h1 class="h3 mb-4">Sign in</h1>
+          <form method="post" data-loading>
+            <div class="mb-3">
+              <label class="form-label" for="username">Username</label>
+              <input type="text" class="form-control" id="username" name="username" value="{{ username|default('') }}" autocomplete="username" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="password">Password</label>
+              <input type="password" class="form-control" id="password" name="password" autocomplete="current-password" required>
+            </div>
+            <div class="d-flex justify-content-between align-items-center mb-3">
+              <a class="small" href="{{ url_for('auth.recover') }}">Forgot access?</a>
+              <a class="small" href="{{ url_for('auth.register') }}">Create account</a>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Continue</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

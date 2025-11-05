@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}Register · Adaptive Auth{% endblock %}
+{% block content %}
+  <div class="row justify-content-center">
+    <div class="col-lg-6 col-xl-5">
+      <div class="card border-0 card-shadow">
+        <div class="card-body p-4 p-lg-5">
+          <h1 class="h3 mb-4">Create your account</h1>
+          <form method="post" data-loading>
+            <div class="mb-3">
+              <label class="form-label" for="username">Username</label>
+              <input type="text" class="form-control" id="username" name="username" value="{{ username|default('') }}" autocomplete="username" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="email">Work email</label>
+              <input type="email" class="form-control" id="email" name="email" value="{{ email|default('') }}" autocomplete="email" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label" for="password">Password</label>
+              <input type="password" class="form-control" id="password" name="password" autocomplete="new-password" minlength="8" required>
+            </div>
+            <div class="mb-4">
+              <label class="form-label" for="confirm_password">Confirm password</label>
+              <input type="password" class="form-control" id="confirm_password" name="confirm_password" autocomplete="new-password" minlength="8" required>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Create account</button>
+          </form>
+          <p class="small text-center mt-4 mb-0">
+            Already registered? <a href="{{ url_for('auth.login') }}">Sign in</a>
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+{% endblock %}

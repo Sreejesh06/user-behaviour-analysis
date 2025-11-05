@@ -1,0 +1,4 @@
+Flask>=3.0
+pymongo>=4.6
+requests>=2.32
+dnspython>=2.6
